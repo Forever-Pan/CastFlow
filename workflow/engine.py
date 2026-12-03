@@ -46,6 +46,16 @@ from utils.metrics import mae, mse
 T = TypeVar("T")
 
 
+def _validate_output_path(
+    output_path: str | Path, *input_paths: str | Path | None
+) -> None:
+    destination = Path(output_path).resolve()
+    if any(
+        path and destination == Path(path).resolve() for path in input_paths
+    ):
+        raise ValueError("workflow output must differ from its input CSV files")
+
+
 def bounded_memory_windows(
     dataset,
     lookback,
@@ -611,6 +621,8 @@ class CastFlow:
             raw_strategies = json.loads(response.content).get("strategies", [])
         except Exception:
             raw_strategies = [parse_tool_schedule(response.content)]
+        if not isinstance(raw_strategies, list):
+            return []
 
         strategies: list[list[str]] = []
         for raw in raw_strategies:
@@ -678,6 +690,7 @@ class CastFlow:
         start_origin_row: int | None = None,
         end_row: int | None = None,
     ) -> StrategyMemory:
+        _validate_output_path(output_path, data_path, covariate_forecasts_path)
         previous_train_only = self.config.allow_train_only_tools
         self.config.allow_train_only_tools = True
         try:
@@ -926,6 +939,7 @@ class CastFlow:
         covariate_issued_at: str | None = None,
         covariate_issue_col: str = "issued_at",
     ) -> ForecastResult | list[ForecastResult]:
+        _validate_output_path(output_path, data_path, covariate_forecasts_path)
         dataset = load_dataset(
             data_path, self.config.target_col, self.config.timestamp_col
         )
